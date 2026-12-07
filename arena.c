@@ -30,7 +30,7 @@
 #define TENTATIVES_ROBOT 3
 #define TAILLE_TABLEAU 8
 #define ECHANGES_MAX 10
-#define LIGNES_BANNIERE 6
+#define LIGNES_BANNIERE 5
 #define LIGNES_TABLEAU 7
 
 /* ===================== Codes couleurs ANSI ===================== */
@@ -52,9 +52,21 @@
 #define CYAN_GRAS "\033[1;96m"
 #define MAGENTA_GRAS "\033[1;95m"
 
+/* Palette pastel "kawaii" */
+#define ROSE "\033[38;5;218m"
+#define ROSE_GRAS "\033[1;38;5;213m"
+#define PECHE "\033[38;5;216m"
+#define CITRON "\033[38;5;229m"
+#define MENTHE "\033[38;5;121m"
+#define CIEL "\033[38;5;117m"
+#define LILAS "\033[38;5;183m"
+#define OR_GRAS "\033[1;38;5;220m"
+#define BLANC_GRAS "\033[1;97m"
+
 /* Réglages d'affichage (variables globales simples) */
 int g_couleurs = 1;
 int g_animations = 1;
+int g_phase = 0;   /* fait défiler les couleurs des bordures (guirlande) */
 
 /* ===================== Structures ===================== */
 
@@ -166,22 +178,65 @@ const char *MODELE_ROBOT[7] = {
     "......E"
 };
 
-/* Décor de l'interface */
+/* Décor de l'interface (police slant pour ARENA dans l'intro) */
 const char *BANNIERE[LIGNES_BANNIERE] = {
-    " █████╗ ██████╗ ███████╗███╗   ██╗ █████╗ ",
-    "██╔══██╗██╔══██╗██╔════╝████╗  ██║██╔══██╗",
-    "███████║██████╔╝█████╗  ██╔██╗ ██║███████║",
-    "██╔══██║██╔══██╗██╔══╝  ██║╚██╗██║██╔══██║",
-    "██║  ██║██║  ██║███████╗██║ ╚████║██║  ██║",
-    "╚═╝  ╚═╝╚═╝  ╚═╝╚══════╝╚═╝  ╚═══╝╚═╝  ╚═╝"
+    "   ___    ____  ___________   _____ ",
+    "  /   |  / __ \\/ ____/ ____/  /  _  \\",
+    " / /| | / /_/ / __/ / __ \\   / /_| |",
+    "/ ___ |/ _, _/ /___/ / / /  / ___  |",
+    "/_/  |_/_/ |_/_____/_/ /_/  /_/   |_|"
 };
+/* Dégradé pastel : rose bonbon -> lilas -> bleu ciel */
 const char *DEGRADE[LIGNES_BANNIERE] = {
-    "\033[38;5;51m", "\033[38;5;45m", "\033[38;5;39m",
-    "\033[38;5;33m", "\033[38;5;99m", "\033[38;5;129m"
+    "\033[38;5;219m", "\033[38;5;218m", "\033[38;5;183m",
+    "\033[38;5;147m", "\033[38;5;117m"
 };
 const char *GLYPHES[11] = {"▓", "▒", "░", "#", "%", "@", "$", "&", "/", "\\", "█"};
-const char *COULEURS_GLITCH[5] = {ROUGE, CYAN, MAGENTA, VERT, BLANC};
+const char *COULEURS_GLITCH[5] = {ROSE, CIEL, LILAS, MENTHE, BLANC};
 const char *ARC_EN_CIEL[6] = {ROUGE, ORANGE, JAUNE, VERT, CYAN, MAGENTA};
+const char *PASTEL[6] = {ROSE, PECHE, CITRON, MENTHE, CIEL, LILAS};
+
+/* Le trophée : 4 pièces (une par défi), chacune faite de lignes de 19 colonnes.
+ * Ligne 0 = tout en haut. NULL = pas de ligne pour cette pièce. */
+#define TROPHEE_LARGEUR 19
+#define TROPHEE_HAUTEUR 9
+const char *PIECES[4][TROPHEE_HAUTEUR] = {
+    /* Pièce 1 (défi 1) : le socle */
+    {NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+     "    /=========\\    ",
+     " [_______________] "},
+    /* Pièce 2 (défi 2) : le pied */
+    {NULL, NULL, NULL, NULL, NULL,
+     "        |||        ",
+     "       _|||_       ",
+     NULL, NULL},
+    /* Pièce 3 (défi 3) : la coupe */
+    {NULL,
+     "  .-------------.  ",
+     "  |  A R E N A  |  ",
+     "   \\           /   ",
+     "    '-.     .-'    ",
+     NULL, NULL, NULL, NULL},
+    /* Pièce 4 (défi 4) : l'étoile et les anses */
+    {"         ★         ",
+     NULL,
+     " (               ) ",
+     " `               ' ",
+     NULL, NULL, NULL, NULL, NULL}
+};
+const char *COULEURS_PIECES[4] = {
+    "\033[38;5;173m", "\033[38;5;179m", "\033[38;5;220m", "\033[1;38;5;226m"
+};
+const int CENTRES_PIECES[4] = {7, 5, 2, 1};
+const char *NOMS_PIECES[4] = {
+    "Défi 1 : Le Compte est Bon  ->  le SOCLE",
+    "Défi 2 : Mastermind  ->  le PIED",
+    "Défi 3 : Course de Robots  ->  la COUPE",
+    "Défi 4 : Tri Ultime  ->  l'ÉTOILE et les ANSES"
+};
+const char *PIECES_MANQUANTES[4] = {
+    "le socle (Défi 1)", "le pied (Défi 2)", "la coupe (Défi 3)", "l'étoile et les anses (Défi 4)"
+};
 
 /* ===================== Terminal : couleurs, curseur, pauses ===================== */
 
@@ -396,6 +451,23 @@ void imprimer_arc_en_ciel(const char *texte, int decalage)
     printf("%s", coul(RAZ));
 }
 
+/* Pareil, mais avec la palette pastel */
+void imprimer_pastel(const char *texte, int decalage)
+{
+    const char *p = texte;
+    int n;
+    int i = 0;
+
+    while (*p != '\0') {
+        n = octets_caractere(p);
+        printf("%s", coul(PASTEL[(i + decalage) % 6]));
+        fwrite(p, 1, (size_t)n, stdout);
+        p += n;
+        i++;
+    }
+    printf("%s", coul(RAZ));
+}
+
 /* Effet machine à écrire */
 void ecrire_lentement(const char *texte, const char *couleur, int ms)
 {
@@ -451,7 +523,7 @@ void afficher_banniere(void)
     }
 }
 
-/* Barre de chargement animée */
+/* Barre de chargement */
 void afficher_chargement(const char *texte)
 {
     int i, j;
@@ -460,17 +532,16 @@ void afficher_chargement(const char *texte)
         return;
     }
     for (i = 0; i <= 24; i++) {
-        printf("\r  %s%s%s [", coul(GRIS), texte, coul(RAZ));
-        printf("%s", coul(CYAN));
+        printf("\r  %s%s%s ", coul(LILAS), texte, coul(RAZ));
         for (j = 0; j < i; j++) {
-            printf("█");
+            printf("%s▰%s", coul(PASTEL[j % 6]), coul(RAZ));
         }
-        printf("%s%s", coul(GRIS), "");
         for (j = i; j < 24; j++) {
-            printf("░");
+            printf("%s▱%s", coul(GRIS), coul(RAZ));
         }
-        printf("%s] %3d%%", coul(RAZ), i * 100 / 24);
-        attendre_ms(35);
+        printf(" %3d%%", i * 100 / 24);
+        effacer_fin_ligne();
+        attendre_ms(40);
     }
     printf("\n");
 }
@@ -488,7 +559,7 @@ void animer_victoire(int points)
     }
     for (frame = 0; frame < total; frame++) {
         printf("\r  ");
-        imprimer_arc_en_ciel("★ ★ ★  R É S O L U  ★ ★ ★", frame);
+        imprimer_pastel("★ ★ ★  R É S O L U  ★ ★ ★", frame);
         printf("   %s+%d pts%s", coul(VERT_GRAS), points * (frame + 1) / total, coul(RAZ));
         effacer_fin_ligne();
         attendre_ms(65);
@@ -540,28 +611,44 @@ void animer_cible(int cible)
 
 /* ===================== Cadres du terminal ===================== */
 
+/* Bordure verticale : la couleur dépend de g_phase (guirlande pastel) */
+void bord(void)
+{
+    printf("%s┃%s", coul(PASTEL[g_phase % 6]), coul(RAZ));
+}
+
+/* Ligne horizontale : coins en étoiles dorées, trait en dégradé pastel qui défile */
 void afficher_ligne(char symbole)
 {
     int i;
+    const char *trait = "━";
 
-    printf("%s+", coul(CYAN));
-    for (i = 0; i < LARGEUR - 2; i++) {
-        putchar(symbole);
+    if (symbole == '-') {
+        trait = "┄";
     }
-    printf("+%s\n", coul(RAZ));
+    g_phase++;
+    printf("%s✦%s", coul(OR_GRAS), coul(RAZ));
+    for (i = 0; i < LARGEUR - 2; i++) {
+        printf("%s%s", coul(PASTEL[(i / 2 + g_phase) % 6]), trait);
+    }
+    printf("%s✦%s\n", coul(OR_GRAS), coul(RAZ));
 }
 
-/* Ligne de cadre : bordures cyan, texte dans la couleur demandée */
+/* Ligne de cadre : bordures pastel, texte dans la couleur demandée */
 void afficher_texte_c(const char *texte, const char *couleur)
 {
     int i;
     int reste = LARGEUR - 4 - longueur_affichee(texte);
 
-    printf("%s|%s %s%s%s", coul(CYAN), coul(RAZ), coul(couleur), texte, coul(RAZ));
+    g_phase++;
+    bord();
+    printf(" %s%s%s", coul(couleur), texte, coul(RAZ));
     for (i = 0; i < reste; i++) {
         putchar(' ');
     }
-    printf(" %s|%s\n", coul(CYAN), coul(RAZ));
+    printf(" ");
+    bord();
+    printf("\n");
 }
 
 void afficher_texte(const char *texte)
@@ -579,12 +666,15 @@ void afficher_titre(const char *titre)
     afficher_ligne('=');
     if (g_animations == 1) {
         for (i = 0; i < 4; i++) {
-            printf("%s|%s ", coul(CYAN), coul(RAZ));
+            bord();
+            printf(" ");
             imprimer_glitch(titre, 50 - i * 14, JAUNE_GRAS);
             for (k = 0; k < reste; k++) {
                 putchar(' ');
             }
-            printf(" %s|%s\r", coul(CYAN), coul(RAZ));
+            printf(" ");
+            bord();
+            printf("\r");
             attendre_ms(70);
         }
     }
@@ -2135,7 +2225,7 @@ void jouer_tri(Plateforme *p, Defi *d)
     free(ligne);
 }
 
-/* ===================== Plateforme et menu ===================== */
+/* ===================== Plateforme ===================== */
 
 void initialiser_defi(Defi *d, int numero, const char *titre, int pointsMax)
 {
@@ -2197,23 +2287,573 @@ int compter_resolus(Plateforme *p)
     return total;
 }
 
+/* ============================================================
+ *  LA VITRINE DU TROPHÉE
+ *  Chaque défi résolu forge une PIÈCE du trophée.
+ *  Les 4 pièces réunies = le Trophée de l'Arena, avec une grande
+ *  célébration animée.
+ * ============================================================ */
+
+/* ----- Toile de dessin : une petite grille de caractères redessinée à chaque image ----- */
+
+#define TOILE_L 60
+#define TOILE_H_MAX 20
+
+static char g_toile[TOILE_H_MAX][TOILE_L][5];
+static const char *g_toile_c[TOILE_H_MAX][TOILE_L];
+static int g_toile_h = TOILE_H_MAX;
+static int g_toile_vue = 0;
+
+const char *CONFETTIS[5] = {"▪", "◆", "●", "✦", "■"};
+const char *SOL_COULEUR = "\033[38;5;97m";
+
+void toile_init(int hauteur)
+{
+    g_toile_h = hauteur;
+    g_toile_vue = 0;
+}
+
+void toile_vider(void)
+{
+    int x, y;
+
+    for (y = 0; y < g_toile_h; y++) {
+        for (x = 0; x < TOILE_L; x++) {
+            strcpy(g_toile[y][x], " ");
+            g_toile_c[y][x] = NULL;
+        }
+    }
+}
+
+/* Pose un seul caractère (UTF-8 possible) ; ignore ce qui sort de la toile */
+void toile_poser(int x, int y, const char *glyphe, const char *couleur)
+{
+    int n;
+
+    if (x < 0 || x >= TOILE_L || y < 0 || y >= g_toile_h) {
+        return;
+    }
+    n = octets_caractere(glyphe);
+    memcpy(g_toile[y][x], glyphe, (size_t)n);
+    g_toile[y][x][n] = '\0';
+    g_toile_c[y][x] = couleur;
+}
+
+/* Écrit un texte ; si opaque vaut 0, les espaces laissent voir le fond */
+void toile_ecrire(int x, int y, const char *texte, const char *couleur, int opaque)
+{
+    while (*texte != '\0') {
+        if (*texte != ' ' || opaque == 1) {
+            toile_poser(x, y, texte, couleur);
+        }
+        texte += octets_caractere(texte);
+        x++;
+    }
+}
+
+void toile_texte(int x, int y, const char *texte, const char *couleur)
+{
+    toile_ecrire(x, y, texte, couleur, 0);
+}
+
+void toile_centre(int y, const char *texte, const char *couleur)
+{
+    toile_ecrire((TOILE_L - longueur_affichee(texte)) / 2, y, texte, couleur, 0);
+}
+
+void toile_pastel(int x, int y, const char *texte, int decalage)
+{
+    int i = 0;
+
+    while (*texte != '\0') {
+        if (*texte != ' ') {
+            toile_poser(x, y, texte, PASTEL[(i + decalage) % 6]);
+        } else {
+            toile_poser(x, y, " ", NULL);   /* le titre masque les étoiles du ciel */
+        }
+        texte += octets_caractere(texte);
+        x++;
+        i++;
+    }
+}
+
+/* Affiche la toile ; à partir de la 2e fois, remonte pour redessiner par-dessus */
+void toile_montrer(void)
+{
+    int x, y;
+    const char *derniere;
+    const char *c;
+
+    if (g_toile_vue == 1) {
+        curseur_haut(g_toile_h);
+    }
+    for (y = 0; y < g_toile_h; y++) {
+        printf("  ");
+        derniere = NULL;
+        for (x = 0; x < TOILE_L; x++) {
+            c = g_toile_c[y][x];
+            if (c != derniere) {
+                if (c == NULL) {
+                    printf("%s", coul(RAZ));
+                } else {
+                    printf("%s", coul(c));
+                }
+                derniere = c;
+            }
+            printf("%s", g_toile[y][x]);
+        }
+        printf("%s\n", coul(RAZ));
+    }
+    g_toile_vue = 1;
+    fflush(stdout);
+}
+
+/* Ciel étoilé qui scintille (positions fixes, formes qui changent avec l'image) */
+void toile_ciel(int image, int hauteur)
+{
+    const char *formes[4] = {"·", "✦", "*", "+"};
+    int i;
+
+    for (i = 0; i < 18; i++) {
+        toile_poser((i * 37 + 11) % TOILE_L, (i * 5) % hauteur,
+                    formes[(image / 3 + i) % 4], PASTEL[i % 6]);
+    }
+}
+
+/* Feu d'artifice / explosion d'étincelles : age 0 = point, puis anneau qui grandit */
+void toile_feu(int cx, int cy, int age, const char *couleur)
+{
+    const char *g = "*";
+    int dx = 2 * age;
+    int dy = age;
+
+    if (age <= 0) {
+        toile_poser(cx, cy, "✦", couleur);
+        return;
+    }
+    if (age >= 5) {
+        g = ".";
+    } else if (age >= 3) {
+        g = "+";
+    }
+    toile_poser(cx + dx, cy, g, couleur);
+    toile_poser(cx - dx, cy, g, couleur);
+    toile_poser(cx, cy + dy, g, couleur);
+    toile_poser(cx, cy - dy, g, couleur);
+    toile_poser(cx + dx, cy + dy, g, couleur);
+    toile_poser(cx - dx, cy + dy, g, couleur);
+    toile_poser(cx + dx, cy - dy, g, couleur);
+    toile_poser(cx - dx, cy - dy, g, couleur);
+}
+
+/* ----- Le trophée en 4 pièces ----- */
+
+#define TROPHEE_X 20
+#define TROPHEE_Y 6
+
+/* Dessine une pièce ; fantome = 1 : seulement son contour en pointillés */
+void toile_piece(int k, int dy, const char *couleur, int fantome)
+{
+    int r;
+    int x;
+    const char *ligne;
+    const char *q;
+
+    for (r = 0; r < TROPHEE_HAUTEUR; r++) {
+        ligne = PIECES[k][r];
+        if (ligne == NULL || TROPHEE_Y + r + dy < 2) {
+            continue;
+        }
+        if (fantome == 0) {
+            toile_texte(TROPHEE_X, TROPHEE_Y + r + dy, ligne, couleur);
+        } else {
+            x = 0;
+            for (q = ligne; *q != '\0'; q += octets_caractere(q)) {
+                if (*q != ' ') {
+                    toile_poser(TROPHEE_X + x, TROPHEE_Y + r + dy, "·", couleur);
+                }
+                x++;
+            }
+        }
+    }
+}
+
+typedef struct Scene {
+    int posee[4];        /* 1 si la pièce est en place */
+    int tombe;           /* pièce en train de tomber (-1 = aucune) */
+    int dy;              /* décalage vertical de la pièce qui tombe */
+    int flash;           /* pièce qui vient d'atterrir (-1 = aucune) */
+    int brillance;       /* position du reflet qui balaie le trophée (-1 = aucun) */
+    int titre;           /* 1 = afficher le titre arc-en-ciel */
+    int fete;            /* 1 = mode célébration */
+    int feux;            /* 1 = feux d'artifice automatiques */
+    int confettis;       /* 1 = pluie de confettis */
+    int image;           /* compteur d'images */
+    int fx[4];
+    int fy[4];
+    int fage[4];
+    const char *fcoul[4];
+    int cx[24];
+    int cy[24];
+    int cg[24];
+    const char *legende;
+    const char *legende2;
+} Scene;
+
+void scene_init(Scene *s)
+{
+    int i;
+
+    for (i = 0; i < 4; i++) {
+        s->posee[i] = 0;
+        s->fx[i] = 0;
+        s->fy[i] = 0;
+        s->fage[i] = -1;
+        s->fcoul[i] = OR_GRAS;
+    }
+    s->tombe = -1;
+    s->dy = 0;
+    s->flash = -1;
+    s->brillance = -1;
+    s->titre = 0;
+    s->fete = 0;
+    s->feux = 0;
+    s->confettis = 0;
+    s->image = 0;
+    for (i = 0; i < 24; i++) {
+        s->cx[i] = rand() % TOILE_L;
+        s->cy[i] = rand() % 16;
+        s->cg[i] = rand() % 5;
+    }
+    s->legende = "";
+    s->legende2 = "";
+}
+
+/* Passe à l'image suivante : fait vieillir les feux, tomber les confettis */
+void scene_avancer(Scene *s)
+{
+    int i;
+
+    s->image++;
+    for (i = 0; i < 4; i++) {
+        if (s->fage[i] >= 0) {
+            s->fage[i]++;
+            if (s->fage[i] > 6) {
+                s->fage[i] = -1;
+            }
+        }
+    }
+    if (s->feux == 1 && rand() % 3 == 0) {
+        for (i = 0; i < 4; i++) {
+            if (s->fage[i] < 0) {
+                s->fx[i] = 10 + rand() % 40;
+                s->fy[i] = 3 + rand() % 5;
+                s->fage[i] = 0;
+                s->fcoul[i] = PASTEL[rand() % 6];
+                break;
+            }
+        }
+    }
+    if (s->confettis == 1) {
+        for (i = 0; i < 24; i++) {
+            s->cy[i]++;
+            s->cx[i] = s->cx[i] + rand() % 3 - 1;
+            if (s->cy[i] >= 15 || s->cx[i] < 0 || s->cx[i] >= TOILE_L) {
+                s->cy[i] = 1;
+                s->cx[i] = rand() % TOILE_L;
+            }
+        }
+    }
+}
+
+void scene_dessiner(Scene *s)
+{
+    int i, k, r, x;
+    const char *c;
+
+    toile_vider();
+    toile_ciel(s->image, 10);
+    for (x = 0; x < TOILE_L; x++) {
+        toile_poser(x, 15, "▒", SOL_COULEUR);
+    }
+    for (i = 0; i < 4; i++) {
+        if (s->fage[i] >= 0) {
+            toile_feu(s->fx[i], s->fy[i], s->fage[i], s->fcoul[i]);
+        }
+    }
+    if (s->confettis == 1) {
+        for (i = 0; i < 24; i++) {
+            toile_poser(s->cx[i], s->cy[i], CONFETTIS[s->cg[i]], PASTEL[(s->cg[i] + i) % 6]);
+        }
+    }
+
+    /* Les pièces du trophée : en place, ou fantômes en pointillés */
+    for (k = 0; k < 4; k++) {
+        if (s->posee[k] == 1) {
+            c = COULEURS_PIECES[k];
+            if (s->flash == k) {
+                c = BLANC_GRAS;
+            }
+            toile_piece(k, 0, c, 0);
+        } else {
+            toile_piece(k, 0, GRIS, 1);
+            if (s->tombe == k) {
+                toile_piece(k, s->dy, COULEURS_PIECES[k], 0);
+            }
+        }
+    }
+
+    /* Reflet brillant qui balaie le trophée en diagonale */
+    if (s->brillance >= 0) {
+        for (r = 0; r < TROPHEE_HAUTEUR; r++) {
+            for (x = 0; x < TROPHEE_LARGEUR; x++) {
+                if ((x == s->brillance - r || x == s->brillance - r + 1)
+                    && g_toile[TROPHEE_Y + r][TROPHEE_X + x][0] != ' ') {
+                    g_toile_c[TROPHEE_Y + r][TROPHEE_X + x] = BLANC_GRAS;
+                }
+            }
+        }
+    }
+
+    if (s->titre == 1) {
+        toile_pastel((TOILE_L - 23) / 2, 0, "★ CHAMPION DE L'ARENA ★", s->image);
+    }
+    toile_centre(16, s->legende, CITRON);
+    toile_centre(17, s->legende2, LILAS);
+}
+
+/* La grande célébration : les 4 pièces tombent une à une, le trophée brille,
+ * puis feux d'artifice et confettis. */
+void animer_trophee(Plateforme *p)
+{
+    Scene s;
+    int k, t, b, f;
+    int chute = 7;
+    char *bas = nouveau_tampon();
+    char *haut = nouveau_tampon();
+    int total = 0;
+
+    if (p->actuel != NULL) {
+        total = total_utilisateur(p->actuel);
+    }
+    snprintf(haut, TAILLE_TAMPON, "Bravo %s ! Les 4 étoiles sont réunies !", p->joueur);
+    snprintf(bas, TAILLE_TAMPON, "Total : %d pts  -  4/4 pièces", total);
+    scene_init(&s);
+    toile_init(18);
+
+    if (g_animations == 0) {
+        for (k = 0; k < 4; k++) {
+            s.posee[k] = 1;
+        }
+        s.titre = 1;
+        s.fete = 1;
+        s.legende = haut;
+        s.legende2 = bas;
+        scene_dessiner(&s);
+        toile_montrer();
+        free(haut);
+        free(bas);
+        return;
+    }
+
+    s.legende = "Les 4 étoiles forgent le trophée...";
+    for (k = 0; k < 4; k++) {
+        s.legende2 = NOMS_PIECES[k];
+        s.tombe = k;
+        for (t = 0; t < chute; t++) {
+            s.dy = -(((chute - 1 - t) * (chute - 1 - t)) / 4) - (chute - 1 - t) / 2;
+            scene_avancer(&s);
+            scene_dessiner(&s);
+            toile_montrer();
+            attendre_ms(70);
+        }
+        s.tombe = -1;
+        s.posee[k] = 1;
+        s.flash = k;
+        s.fete = 1;
+        s.fx[0] = TROPHEE_X + 9;
+        s.fy[0] = TROPHEE_Y + CENTRES_PIECES[k];
+        s.fage[0] = 0;
+        s.fcoul[0] = OR_GRAS;
+        for (f = 0; f < 4; f++) {
+            scene_avancer(&s);
+            scene_dessiner(&s);
+            toile_montrer();
+            attendre_ms(110);
+        }
+        s.flash = -1;
+        s.fete = 0;
+        attendre_ms(150);
+    }
+
+    /* Le trophée est complet : reflet brillant */
+    s.titre = 1;
+    s.fete = 1;
+    s.legende = "Le Trophée de l'Arena est complet !";
+    s.legende2 = "";
+    for (b = 0; b < TROPHEE_LARGEUR + TROPHEE_HAUTEUR + 2; b++) {
+        s.brillance = b;
+        scene_avancer(&s);
+        scene_dessiner(&s);
+        toile_montrer();
+        attendre_ms(45);
+    }
+    s.brillance = -1;
+
+    /* Feux d'artifice et confettis */
+    s.feux = 1;
+    s.confettis = 1;
+    s.legende = haut;
+    s.legende2 = bas;
+    for (f = 0; f < 60; f++) {
+        scene_avancer(&s);
+        scene_dessiner(&s);
+        toile_montrer();
+        attendre_ms(80);
+    }
+
+    /* Image finale calme */
+    s.feux = 0;
+    s.confettis = 0;
+    for (k = 0; k < 4; k++) {
+        s.fage[k] = -1;
+    }
+    scene_dessiner(&s);
+    toile_montrer();
+    free(haut);
+    free(bas);
+}
+
+/* Vitrine : montre les pièces déjà gagnées (dorées) et celles à gagner (pointillés) */
+void afficher_vitrine(Plateforme *p)
+{
+    Scene s;
+    int k, f;
+    int gagnees = 0;
+    int manque = -1;
+    char *haut = nouveau_tampon();
+    char *bas = nouveau_tampon();
+
+    scene_init(&s);
+    toile_init(18);
+    for (k = 0; k < p->nbDefis; k++) {
+        if ((p->defis + k)->statut == STATUT_RESOLU) {
+            s.posee[k] = 1;
+            gagnees++;
+        } else if (manque < 0) {
+            manque = k;
+        }
+    }
+    snprintf(haut, TAILLE_TAMPON, "Pièces gagnées : %d/%d", gagnees, p->nbDefis);
+    if (manque >= 0) {
+        snprintf(bas, TAILLE_TAMPON, "Prochaine pièce : %s", PIECES_MANQUANTES[manque]);
+    } else {
+        snprintf(bas, TAILLE_TAMPON, "Tout est réuni !");
+    }
+    s.legende = haut;
+    s.legende2 = bas;
+
+    afficher_titre("VITRINE DU TROPHÉE");
+    printf("\n");
+    if (g_animations == 0) {
+        scene_dessiner(&s);
+        toile_montrer();
+    } else {
+        for (f = 0; f < 16; f++) {
+            scene_avancer(&s);
+            scene_dessiner(&s);
+            toile_montrer();
+            attendre_ms(110);
+        }
+    }
+    free(haut);
+    free(bas);
+}
+
+void clignoter_start(void)
+{
+    int i;
+
+    if (g_animations == 0) {
+        return;
+    }
+    for (i = 0; i < 10; i++) {
+        printf("\r  ");
+        if (i % 2 == 0) {
+            imprimer_pastel("★  P R E S S   S T A R T  ★", i);
+        }
+        effacer_fin_ligne();
+        attendre_ms(150);
+    }
+    printf("\r  ");
+    imprimer_pastel("★  P R E S S   S T A R T  ★", 0);
+    effacer_fin_ligne();
+    printf("\n");
+}
+
+/* Carte du monde façon Mario : une étoile par défi, le chemin mène à la couronne */
+void afficher_carte(Plateforme *p)
+{
+    int i, reste;
+    int tout = (compter_resolus(p) == p->nbDefis);
+    char *plein = nouveau_tampon();
+    char *fin = nouveau_tampon();
+
+    strcpy(plein, "Carte : ");
+    for (i = 0; i < p->nbDefis; i++) {
+        strcat(plein, "★━━━━");
+    }
+    strcat(plein, "▶ ♛");
+    snprintf(fin, TAILLE_TAMPON, "   %d/%d", compter_resolus(p), p->nbDefis);
+    reste = LARGEUR - 4 - longueur_affichee(plein) - longueur_affichee(fin);
+
+    g_phase++;
+    bord();
+    printf(" %sCarte : %s", coul(LILAS), coul(RAZ));
+    for (i = 0; i < p->nbDefis; i++) {
+        if ((p->defis + i)->statut == STATUT_RESOLU) {
+            printf("%s★%s━━━━%s", coul(OR_GRAS), coul(ROSE), coul(RAZ));
+        } else {
+            printf("%s☆━━━━%s", coul(GRIS), coul(RAZ));
+        }
+    }
+    printf("%s▶ %s%s♛%s", coul(tout ? ROSE : GRIS), coul(RAZ), coul(tout ? OR_GRAS : GRIS), coul(RAZ));
+    printf("%s%s%s", coul(CYAN_GRAS), fin, coul(RAZ));
+    for (i = 0; i < reste; i++) {
+        putchar(' ');
+    }
+    printf(" ");
+    bord();
+    printf("\n");
+    free(fin);
+    free(plein);
+}
+
+/* ===================== Menu ===================== */
+
 /* Ligne du menu pour un défi, avec l'état coloré à droite */
 void afficher_ligne_defi(Defi *d)
 {
     char *gauche = nouveau_tampon();
     char *etat = nouveau_tampon();
     int i, reste;
+    int resolu = (d->statut == STATUT_RESOLU);
 
-    snprintf(gauche, TAILLE_TAMPON, "%d. %-26s %2d pts   ", d->numero, d->titre, d->pointsMax);
+    snprintf(gauche, TAILLE_TAMPON, "★ %d. %-26s %2d pts   ", d->numero, d->titre, d->pointsMax);
     snprintf(etat, TAILLE_TAMPON, "[%s]", texte_statut(d->statut));
     reste = LARGEUR - 4 - longueur_affichee(gauche) - longueur_affichee(etat);
-    printf("%s|%s %s%d.%s %s%-26s%s %2d pts   ", coul(CYAN), coul(RAZ),
-           coul(CYAN_GRAS), d->numero, coul(RAZ), coul(BLANC), d->titre, coul(RAZ), d->pointsMax);
+    g_phase++;
+    bord();
+    printf(" %s%s%s ", coul(resolu ? OR_GRAS : GRIS), resolu ? "★" : "☆", coul(RAZ));
+    printf("%s%d.%s %s%-26s%s %2d pts   ", coul(CYAN_GRAS), d->numero, coul(RAZ),
+           coul(BLANC), d->titre, coul(RAZ), d->pointsMax);
     printf("%s%s%s", coul(couleur_statut(d->statut)), etat, coul(RAZ));
     for (i = 0; i < reste; i++) {
         putchar(' ');
     }
-    printf(" %s|%s\n", coul(CYAN), coul(RAZ));
+    printf(" ");
+    bord();
+    printf("\n");
     free(etat);
     free(gauche);
 }
@@ -2221,24 +2861,14 @@ void afficher_ligne_defi(Defi *d)
 void afficher_menu(Plateforme *p)
 {
     int i;
-    int resolus = compter_resolus(p);
     char *ligne = nouveau_tampon();
 
     effacer_ecran();
     afficher_titre("ARENA DE DÉFIS ALGORITHMIQUES");
     snprintf(ligne, TAILLE_TAMPON, "Joueur : %s | Total %d pts | Session +%d", p->joueur,
              total_utilisateur(p->actuel), p->scoreSession);
-    afficher_texte_c(ligne, VERT_GRAS);
-    strcpy(ligne, "Progression : ");
-    for (i = 0; i < p->nbDefis; i++) {
-        if (i < resolus) {
-            strcat(ligne, "█");
-        } else {
-            strcat(ligne, "░");
-        }
-    }
-    snprintf(ligne + strlen(ligne), TAILLE_TAMPON - strlen(ligne), "  %d/%d résolus", resolus, p->nbDefis);
-    afficher_texte_c(ligne, CYAN);
+    afficher_texte_c(ligne, ROSE_GRAS);
+    afficher_carte(p);
     afficher_ligne('-');
     for (i = 0; i < p->nbDefis; i++) {
         afficher_ligne_defi(p->defis + i);
@@ -2247,7 +2877,7 @@ void afficher_menu(Plateforme *p)
     afficher_ligne('-');
     afficher_texte("1-4 : lancer un défi      R : règles et énoncés");
     afficher_texte("C   : classement          H : historique");
-    afficher_texte("Q   : quitter");
+    afficher_texte("T   : vitrine du trophée  Q : quitter");
     afficher_ligne('=');
     printf("%sVotre choix >%s ", coul(CYAN_GRAS), coul(RAZ));
     free(ligne);
@@ -2277,6 +2907,7 @@ void boucle_menu(Plateforme *p)
 {
     char *ligne = nouveau_tampon();
     int continuer = 1;
+    int avant;
 
     while (continuer == 1) {
         afficher_menu(p);
@@ -2288,8 +2919,16 @@ void boucle_menu(Plateforme *p)
             case '2':
             case '3':
             case '4':
+                avant = compter_resolus(p);
                 effacer_ecran();
                 lancer_defi(p, ligne[0] - '0');
+                if (avant < p->nbDefis && compter_resolus(p) == p->nbDefis) {
+                    printf("\n  %s✦ La 4e pièce est forgée ! Quelque chose de magique se prépare... ✦%s\n",
+                           coul(OR_GRAS), coul(RAZ));
+                    pause_entree();
+                    effacer_ecran();
+                    animer_trophee(p);
+                }
                 pause_entree();
                 break;
             case 'R':
@@ -2307,11 +2946,20 @@ void boucle_menu(Plateforme *p)
                 afficher_historique(p);
                 pause_entree();
                 break;
+            case 'T':
+                effacer_ecran();
+                if (compter_resolus(p) == p->nbDefis) {
+                    animer_trophee(p);
+                } else {
+                    afficher_vitrine(p);
+                }
+                pause_entree();
+                break;
             case 'Q':
                 continuer = 0;
                 break;
             default:
-                printf("%sChoix invalide. Tapez 1-4, R, C, H ou Q.%s\n", coul(ROUGE), coul(RAZ));
+                printf("%sChoix invalide. Tapez 1-4, R, C, H, T ou Q.%s\n", coul(ROUGE), coul(RAZ));
                 pause_entree();
                 break;
         }
@@ -2331,10 +2979,13 @@ int main(int argc, char *argv[])
     effacer_ecran();
     afficher_banniere();
     printf("\n  ");
-    ecrire_lentement("Arena de Défis Algorithmiques", CYAN_GRAS, 18);
+    ecrire_lentement("✦ Arena de Défis Algorithmiques ✦", ROSE_GRAS, 18);
     printf("\n");
-    afficher_chargement("Initialisation des défis");
-    printf("\n%sEntrez votre nom (%d caractères max, sans ';') >%s ", coul(CYAN_GRAS), LONGUEUR_NOM, coul(RAZ));
+    afficher_chargement("Préparation des défis");
+    printf("\n");
+    clignoter_start();
+    printf("\n%sComment t'appelles-tu ? (%d caractères max, sans ';') >%s ",
+           coul(CYAN_GRAS), LONGUEUR_NOM, coul(RAZ));
     lire_ligne(nom, LONGUEUR_NOM + 1);
     for (c = nom; *c != '\0'; c++) {
         if (*c == ';') {
@@ -2356,7 +3007,7 @@ int main(int argc, char *argv[])
     sauvegarder_utilisateurs(plateforme->utilisateurs);
     liberer_plateforme(&plateforme);
     printf("\n  ");
-    ecrire_lentement("À bientôt dans l'Arena !", MAGENTA_GRAS, 35);
+    ecrire_lentement("À bientôt dans l'Arena !", ROSE_GRAS, 35);
     printf("\n");
     return 0;
 }
