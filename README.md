@@ -78,10 +78,6 @@ Il faut trier 8 nombres par ordre croissant avec 10 échanges au maximum.
 | Tableau du tri, code secret                    | **Tableau dynamique**   | Taille connue, accès direct par indice, échange par pointeurs.           |
 | Grille du robot                                | **`char **`**           | Tableau à 2 dimensions dont la taille est choisie à l'exécution.         |
  
-**Pourquoi les pointeurs de pointeurs (`**`) ?** Quand on insère au début d'une liste ou qu'on la vide, le pointeur de tête change. Avec `NoeudScore **tete`, la fonction modifie le vrai pointeur et pas une copie. Toutes les fonctions `liberer_xxx(&tete)` remettent le pointeur à `NULL` après `free`, ce qui évite les doubles libérations.
- 
-Nous n'avons pas utilisé `realloc` : les listes chaînées grandissent d'un maillon à la fois, donc ce n'était pas nécessaire.
- 
 ## Les fonctions principales
  
 | Groupe                 | Fonctions                                                                                 | Rôle |
