@@ -1,13 +1,3 @@
-/*
- * arena.c - Arena de Défis Algorithmiques
- * Mini-plateforme interactive en ligne de commande (style LeetCode).
- * Notions utilisées : pointeurs, pointeurs de pointeurs, malloc/realloc/free,
- * liste chaînée, pile (LIFO) et file (FIFO).
- *
- * Interface : couleurs ANSI + animations (glitch, machine à écrire, robot animé).
- * Options : --sans-couleur  --sans-animation  --force (même si la sortie n'est pas un terminal)
- */
-
 #define _POSIX_C_SOURCE 200809L
 
 #include <stdio.h>
